@@ -1,7 +1,7 @@
 name: Generate audio
 on:
   push:
-    paths: ['words.json', 'generate_audio.py']
+    paths: ['words.json', 'phrases.json', 'generate_audio.py']
   workflow_dispatch:
 permissions:
   contents: write

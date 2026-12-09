@@ -52,7 +52,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-
 </head>
 <body>
 <header>
-  <select id="mode" aria-label="Study mode"><option value="srs">Spaced repetition</option><option value="place">Placement: skip words I know</option><option value="flip">Flip cards</option><option value="listen">Listening quiz</option><option value="conj">Verb conjugation drill</option></select>
+  <select id="mode" aria-label="Study mode"><option value="srs">Spaced repetition</option><option value="place">Placement: skip words I know</option><option value="flip">Flip cards</option><option value="speak">Speaking practice (phrases)</option><option value="listen">Listening quiz</option><option value="conj">Verb conjugation drill</option></select>
   <select id="topic" aria-label="Topic"></select>
   <select id="deck" aria-label="Deck size"><option value="100">100 words</option><option value="300">300 words</option><option value="500">500 words</option><option value="9999">All words</option></select>
   <select id="type" aria-label="Word type"><option value="all">All types</option><option value="verb">Verbs only</option><option value="other">No verbs</option></select>
@@ -70,7 +70,7 @@ let S = {deck: 100, mode: 'srs', type: 'all', topic: 'all', prog: {}};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const today = () => Math.floor(Date.now() / 864e5);
-let W = [], Q = [], i = 0, flipped = false;
+let W = [], P = [], Q = [], i = 0, flipped = false;
 
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // lets audio play even with the iPhone silent switch on
 const A = new Audio();
@@ -105,13 +105,16 @@ const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).
 let score = 0;
 
 function build() {
-  const tp = $('#topic'), ts = [...new Set(W.map(w => w.topic || 'Core'))];
-  if (tp.dataset.n !== String(W.length)) { tp.innerHTML = '<option value="all">All topics</option>' + ts.map(t => `<option>${esc(t)}</option>`).join(''); tp.dataset.n = W.length; }
+  const tp = $('#topic'), ts = [...new Set((S.mode === 'speak' ? P : W).map(w => w.topic || 'Core'))];
+  if (S.topic !== 'all' && !ts.includes(S.topic)) S.topic = 'all';
+  tp.innerHTML = '<option value="all">All topics</option>' + ts.map(t => `<option>${esc(t)}</option>`).join('');
   // "All topics" uses the first N words (frequency order); a single topic deck ignores the size limit
   let pool = (S.topic === 'all' ? W.slice(0, +S.deck) : W.filter(w => (w.topic || 'Core') === S.topic))
     .filter(w => S.type === 'all' || (S.type === 'verb') === (w.pos === 'verb'));
   score = 0;
-  if (S.mode === 'srs') {
+  if (S.mode === 'speak') {
+    Q = shuffle(P.filter(p => S.topic === 'all' || p.topic === S.topic)).slice(0, 20);
+  } else if (S.mode === 'srs') {
     const t = today();
     Q = [...pool.filter(w => S.prog[w.id] && S.prog[w.id].due <= t), ...pool.filter(w => !S.prog[w.id]).slice(0, NEW_PER_SESSION)];
   } else if (S.mode === 'place') {
@@ -147,6 +150,28 @@ function quiz() {
   r.children[0].onclick = () => { i++; render(); };
 }
 
+function playPhrase(p) {
+  note(''); speechSynthesis.cancel(); A.pause();
+  A.src = `${AUDIO_DIR}${p.id}.mp3`;
+  const pr = A.play();
+  if (pr) pr.catch(err => {
+    if (err.name === 'NotAllowedError') { note('The iPhone blocked playback. Tap the button again.'); return; }
+    note('No audio file found for this phrase yet, so the phone\u2019s built-in voice is used.'); say(p.ru);
+  });
+}
+
+function speak() {
+  const p = Q[i], m = $('#main'), r = $('#row');
+  $('#stat').textContent = `Phrase ${i + 1} of ${Q.length}`;
+  m.innerHTML = `<div class="card" id="card" role="button" tabindex="0" aria-label="Flip card">` + (flipped
+    ? `<div class="ru" style="font-size:clamp(26px,8vw,38px)">${esc(p.st || p.ru)}</div><div class="exen">${esc(p.en)}</div><button class="snd" data-k="p">Play phrase</button><div class="hint">Repeat it out loud two or three times</div>`
+    : `<div class="en">${esc(p.en)}</div><div class="tag">${esc(p.topic)}</div><div class="hint">Say it in Russian out loud, then tap the card to check</div>`) + `</div>`;
+  $('#card').onclick = e => { if (e.target.closest('.snd')) { playPhrase(p); return; } flipped = !flipped; render(); };
+  r.innerHTML = `<button class="again">Again later</button><button class="good">Got it</button>`;
+  r.children[0].onclick = () => { Q.push(p); i++; flipped = false; render(); };
+  r.children[1].onclick = () => { i++; flipped = false; render(); };
+}
+
 function render() {
   const m = $('#main'), r = $('#row'), isQuiz = S.mode === 'listen' || S.mode === 'conj';
   $('#mode').value = S.mode; $('#deck').value = S.deck; $('#type').value = S.type; $('#topic').value = S.topic;
@@ -159,6 +184,7 @@ function render() {
     $('#again').onclick = build; return;
   }
   if (isQuiz) return quiz();
+  if (S.mode === 'speak') return speak();
   const w = Q[i];
   $('#stat').textContent = `Card ${i + 1} of ${Q.length}`;
   const tbl = w.pr
@@ -198,7 +224,7 @@ function grade(ok) {
   $('#' + id).onchange = e => { S[k] = k === 'deck' ? +e.target.value : e.target.value; save(); build(); });
 
 render();
-fetch('words.json').then(r => r.json()).then(d => { W = d; build(); })
+fetch('words.json').then(r => r.json()).then(async d => { W = d; try { P = await (await fetch('phrases.json')).json(); } catch (e) {} build(); })
   .catch(() => { $('#main').innerHTML = '<div class="card">Could not load words.json. Check that it is in the same folder as index.html.</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
