@@ -6,7 +6,7 @@ import asyncio, json, pathlib, sys
 import edge_tts
 
 VOICE = sys.argv[1] if len(sys.argv) > 1 else "ru-RU-SvetlanaNeural"
-out = pathlib.Path("audio"); out.mkdir(exist_ok=True)
+out = pathlib.Path(".")  # mp3 files go next to index.html
 
 async def main():
     for w in json.load(open("words.json", encoding="utf-8")):
