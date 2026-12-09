@@ -27,11 +27,25 @@ for n, p in enumerate(load("passages.json")):
     jobs.append((p["id"], p["ru"], F if n % 2 else M, "+0%"))
 
 async def main():
+    failed = []
     for name, text, voice, rate in jobs:
         f = pathlib.Path(f"{name}.mp3")  # mp3 files go next to index.html
         if f.exists():
             continue
-        await edge_tts.Communicate(strip(text), voice, rate=rate).save(str(f))
-        print("made", f)
+        for attempt in range(5):  # the free service sometimes drops a connection: wait and retry
+            try:
+                await edge_tts.Communicate(strip(text), voice, rate=rate).save(str(f))
+                print("made", f)
+                break
+            except Exception as e:
+                f.unlink(missing_ok=True)
+                print(f"retry {attempt + 1} for {f}: {type(e).__name__}")
+                await asyncio.sleep(3 * (attempt + 1))
+        else:
+            failed.append(name)
+        await asyncio.sleep(0.4)  # stay under the service's rate limit
+    if failed:
+        print("could not make:", ", ".join(failed))
+        sys.exit(1)
 
 asyncio.run(main())
