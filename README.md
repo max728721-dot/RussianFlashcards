@@ -1,10 +1,19 @@
 # Русский Flashcards
 
-1. Create a GitHub repo and upload everything in this folder (including the hidden `.github` folder).
-2. Repo Settings > Pages > Deploy from branch (main, root).
-3. Audio is generated automatically: after your first push, the "Generate audio" action (Actions tab) creates the mp3 files and commits them. It re-runs whenever `words.json` changes. You can also start it manually from the Actions tab.
-   If the action ever fails, run it on your computer instead: `pip install edge-tts` then `python generate_audio.py`, and commit the new mp3 files.
-4. On your iPhone open the Pages URL in Safari, tap Share, then Add to Home Screen.
+A Russian practice app for the iPhone, hosted on GitHub Pages.
 
-Add words by appending to `words.json` (keep frequency order; the 100/300/500 decks take the first N). Each entry needs a unique `id`.
-Until an audio file exists, the app speaks the text with the iPhone's built-in Russian voice.
+**Conversation and comprehension** (for understanding spoken Russian and answering back)
+- Train me: adapts to your level and weak spots. Start with the placement test.
+- Hear a line, pick the reply / build the reply from word chunks
+- Long-sentence listening with questions
+- My progress: accuracy by skill and topic
+
+**Words and phrases**: spaced repetition, flip cards, speaking phrases, word listening quiz, verb conjugation drill.
+
+## Adding content
+- `words.json`, `phrases.json`: words and phrases
+- `dialogues.json`: a line you hear, three replies (the first is the correct one), and the reply split into chunks
+- `passages.json`: a passage with comprehension questions
+
+Push a change to any of these and the "Generate audio" action creates the missing mp3 files and commits them. Run it by hand from the Actions tab if needed.
+If the action ever fails, run `pip install edge-tts` then `python generate_audio.py` on your computer and commit the new mp3 files.

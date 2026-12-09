@@ -48,11 +48,51 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-
 .opt.right{background:var(--ok);color:#fff;border-color:var(--ok)}.opt.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
 @media(prefers-color-scheme:dark){.opt.right,.opt.wrong{color:#0e1a31}}
 .cj{border-collapse:collapse;font-size:17px}.cj td{padding:3px 12px;border-bottom:1px solid var(--line)}.cj td:first-child{color:var(--mute);text-align:right}
+#mode{flex:1 1 100%}
+.ruo,.chip{font-family:ui-serif,"New York",Georgia,serif}
+body.talk #deck,body.talk #type{display:none}
+body.talk.notopic #topic{display:none}
+.card.tk{cursor:default;gap:12px}
+.card.tk .opt{text-align:left}
+.optrow{display:flex;gap:8px;align-items:stretch;width:100%}
+.optrow .opt{flex:1}
+.snd.small{padding:6px 12px;font-size:14px;align-self:center}
+.opt .eno{display:block;font-size:14px;opacity:.9;margin-top:2px}
+.opt .tagl{display:block;font-size:13px;font-weight:600;margin-top:2px}
+.verdict{font-weight:600;font-size:18px}
+.slots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:center;min-height:60px;width:100%;border-bottom:2px solid var(--line);padding:6px 0}
+.pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{font:inherit;font-size:18px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--blue);background:var(--card);color:var(--ink)}
+.chip:disabled{opacity:.3}
+.slots .chip:disabled{opacity:1}
+.slots.ok .chip{background:var(--ok);color:#fff;border-color:var(--ok)}.slots.bad .chip{background:var(--bad);color:#fff;border-color:var(--bad)}
+@media(prefers-color-scheme:dark){.slots.ok .chip,.slots.bad .chip{color:#0e1a31}}
+.prow{width:100%;text-align:left}.prow>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:4px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+.mrow{width:100%;text-align:left;border-top:1px solid var(--line);padding-top:8px}
+#row button.alt{background:none;color:var(--blue);border:1.5px solid var(--blue)}
 </style>
 </head>
 <body>
 <header>
-  <select id="mode" aria-label="Study mode"><option value="srs">Spaced repetition</option><option value="place">Placement: skip words I know</option><option value="flip">Flip cards</option><option value="speak">Speaking practice (phrases)</option><option value="listen">Listening quiz</option><option value="conj">Verb conjugation drill</option></select>
+  <select id="mode" aria-label="Study mode">
+    <optgroup label="Conversation and comprehension">
+      <option value="train">Train me (adapts to you)</option>
+      <option value="pick">Hear a line, pick the reply</option>
+      <option value="chunks">Hear a line, build the reply</option>
+      <option value="passage">Long-sentence listening</option>
+      <option value="test">Placement test</option>
+      <option value="progress">My progress</option>
+    </optgroup>
+    <optgroup label="Words and phrases">
+      <option value="srs">Spaced repetition</option>
+      <option value="place">Placement: skip words I know</option>
+      <option value="flip">Flip cards</option>
+      <option value="speak">Speaking practice (phrases)</option>
+      <option value="listen">Word listening quiz</option>
+      <option value="conj">Verb conjugation drill</option>
+    </optgroup>
+  </select>
   <select id="topic" aria-label="Topic"></select>
   <select id="deck" aria-label="Deck size"><option value="100">100 words</option><option value="300">300 words</option><option value="500">500 words</option><option value="9999">All words</option></select>
   <select id="type" aria-label="Word type"><option value="all">All types</option><option value="verb">Verbs only</option><option value="other">No verbs</option></select>
@@ -61,6 +101,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-
 <main id="main"></main>
 <div class="stat" id="msg" role="status"></div>
 <div class="row" id="row"></div>
+<script src="talk.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -105,6 +146,7 @@ const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).
 let score = 0;
 
 function build() {
+  TALK.sync(); if (TALK.on()) return TALK.build();
   const tp = $('#topic'), ts = [...new Set((S.mode === 'speak' ? P : W).map(w => w.topic || 'Core'))];
   if (S.topic !== 'all' && !ts.includes(S.topic)) S.topic = 'all';
   tp.innerHTML = '<option value="all">All topics</option>' + ts.map(t => `<option>${esc(t)}</option>`).join('');
@@ -173,6 +215,7 @@ function speak() {
 }
 
 function render() {
+  TALK.sync(); if (TALK.on()) return TALK.render();
   const m = $('#main'), r = $('#row'), isQuiz = S.mode === 'listen' || S.mode === 'conj';
   $('#mode').value = S.mode; $('#deck').value = S.deck; $('#type').value = S.type; $('#topic').value = S.topic;
   if (!W.length) { m.innerHTML = '<div class="card">Loading words…</div>'; r.innerHTML = ''; return; }
@@ -223,9 +266,10 @@ function grade(ok) {
 [['mode', 'mode'], ['deck', 'deck'], ['type', 'type'], ['topic', 'topic']].forEach(([id, k]) =>
   $('#' + id).onchange = e => { S[k] = k === 'deck' ? +e.target.value : e.target.value; save(); build(); });
 
+TALK.init();
 render();
-fetch('words.json').then(r => r.json()).then(async d => { W = d; try { P = await (await fetch('phrases.json')).json(); } catch (e) {} build(); })
-  .catch(() => { $('#main').innerHTML = '<div class="card">Could not load words.json. Check that it is in the same folder as index.html.</div>'; });
+fetch('words.json').then(r => r.json()).then(async d => { W = d; try { P = await (await fetch('phrases.json')).json(); } catch (e) {} if (!TALK.on()) build(); })
+  .catch(() => { if (!TALK.on()) $('#main').innerHTML = '<div class="card">Could not load words.json. Check that it is in the same folder as index.html.</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
