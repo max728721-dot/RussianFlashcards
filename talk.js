@@ -18,6 +18,7 @@ const TALK = (() => {
     if (t.lvl == null) Object.assign(t, {lvl: 1, placed: false, skip: false, seen: false, showText: false, hist: [], sk: {}, tp: {}, items: {}});
     return t;
   }
+  const trOn = () => S.mode !== 'test' && !!st().showEn; // translation on: shown, but answers are not scored
   const acc = o => o ? (o.ok + 1) / (o.n + 2) : .5; // smoothed, so one answer does not swing it
   const bump = (m, k, ok) => { const o = m[k] || (m[k] = {n: 0, ok: 0}); o.n++; if (ok) o.ok++; };
   function wpick(arr, wf) {
@@ -119,7 +120,7 @@ const TALK = (() => {
   // ---------- screens ----------
   function start() {
     sid = new Set(); ti = 0; resetArmed = false;
-    sess = {n: 0, ok: 0, miss: [], byLvl: {}, lvl0: st().lvl, msg: '', done: false};
+    sess = {n: 0, ok: 0, miss: [], byLvl: {}, lvl0: st().lvl, msg: '', done: false, unscored: 0};
     if (S.mode === 'test') tq = placementSet();
     else if (S.mode === 'progress') tq = [];
     else tq = new Array(LENGTH[S.mode] || 10).fill(null);
@@ -144,55 +145,56 @@ const TALK = (() => {
     if (S.mode === 'train' && !t.placed && !t.skip && !tq[0]) return intro();
     if (ti >= tq.length) return finish();
     const ex = tq[ti] || (tq[ti] = choose(KINDS[S.mode] || KINDS.train));
-    $('#stat').textContent = `Exercise ${ti + 1} of ${tq.length}${S.mode === 'test' ? ' (placement test)' : ', level ' + t.lvl}`;
+    $('#stat').textContent = `Exercise ${ti + 1} of ${tq.length}${S.mode === 'test' ? ' (placement test)' : ', level ' + t.lvl}${trOn() ? ', translation on (not scored)' : ''}`;
     m.onclick = e => { const b = e.target.closest('[data-a]'); if (b) act(ex, b.dataset.a, +b.dataset.k); };
     VIEW[ex.kind](ex);
     if (!ex.played) { ex.played = true; const [f, tx] = audioOf(ex, 'q'); hear(f, tx, false, true); }
   }
-  const ctl = t => `<div class="row"><button class="snd" data-a="play">Play</button><button class="snd" data-a="slow">Play slowly</button><button class="snd" data-a="txt">${t.showText ? 'Hide text' : 'Show text'}</button></div>`;
+  const ctl = t => `<div class="row"><button class="snd" data-a="play">Play</button><button class="snd" data-a="slow">Play slowly</button><button class="snd" data-a="txt">${t.showText ? 'Hide text' : 'Show text'}</button>${S.mode === 'test' ? '' : `<button class="snd" data-a="tr">${t.showEn ? 'Hide translation' : 'Translate'}</button>`}</div>`;
 
   function pickView(ex) {
-    const x = ex.x, t = st(), done = ex.picked != null;
+    const x = ex.x, t = st(), done = ex.picked != null, tr = trOn();
     const opts = ex.opts.map((o, n) => {
       const cls = !done ? '' : o.k === 0 ? ' right' : n === ex.picked ? ' wrong' : '';
       const lab = !done ? '' : o.k === 0 ? 'Best reply' : n === ex.picked ? 'Your pick' : '';
-      return `<div class="optrow"><button class="opt${cls}" data-a="pick" data-k="${n}"><span class="ruo">${esc(o.st)}</span>${done ? `<span class="eno">${esc(o.en)}</span>` : ''}${lab ? `<span class="tagl">${lab}</span>` : ''}</button><button class="snd small" data-a="hear" data-k="${n}" aria-label="Hear this reply">Hear</button></div>`;
+      return `<div class="optrow"><button class="opt${cls}" data-a="pick" data-k="${n}"><span class="ruo">${esc(o.st)}</span>${done || tr ? `<span class="eno">${esc(o.en)}</span>` : ''}${lab ? `<span class="tagl">${lab}</span>` : ''}</button><button class="snd small" data-a="hear" data-k="${n}" aria-label="Hear this reply">Hear</button></div>`;
     }).join('');
     $('#main').innerHTML = `<div class="card tk">
       <div class="tag">${esc(x.topic)}, level ${x.lvl}</div>${ctl(t)}
       ${t.showText || done ? `<div class="ex">${esc(x.st)}</div>` : '<div class="hint">Listen first. Show the text only if you need it.</div>'}
-      ${done ? `<div class="exen">${esc(x.en)}</div>` : '<div class="hint">What is the best reply?</div>'}
+      ${done || tr ? `<div class="exen">${esc(x.en)}</div>` : ''}${done ? '' : '<div class="hint">What is the best reply?</div>'}
       <div class="opts">${opts}</div>
-      ${done ? `<div class="verdict">${ex.opts[ex.picked].k === 0 ? 'Correct' : 'Not quite'}</div><div class="hint">Say the best reply out loud, then tap Hear to compare.</div>` : ''}</div>`;
+      ${done ? `<div class="verdict">${ex.opts[ex.picked].k === 0 ? 'Correct' : 'Not quite'}</div>${ex.peek ? '<div class="hint">Translation was on, so this answer was not scored.</div>' : ''}<div class="hint">Say the best reply out loud, then tap Hear to compare.</div>` : ''}</div>`;
     $('#row').innerHTML = `<button class="nav" ${done ? '' : 'disabled'}>Next</button>`;
     $('#row').children[0].onclick = next;
   }
 
   function chunksView(ex) {
-    const x = ex.x, t = st(), done = ex.ok != null, used = new Set(ex.chosen);
+    const x = ex.x, t = st(), done = ex.ok != null, used = new Set(ex.chosen), tr = trOn();
     const slots = ex.chosen.map(i => `<button class="chip" data-a="unchunk" data-k="${i}" ${done ? 'disabled' : ''}>${esc(ex.pool[i].c.st)}</button>`).join('');
     const pool = ex.pool.map((p, i) => `<button class="chip" data-a="chunk" data-k="${i}" ${used.has(i) || done ? 'disabled' : ''}>${esc(p.c.st)}</button>`).join('');
     $('#main').innerHTML = `<div class="card tk">
       <div class="tag">${esc(x.topic)}, level ${x.lvl}</div>${ctl(t)}
-      ${t.showText || done ? `<div class="ex">${esc(x.st)}</div>` : ''}
+      ${t.showText || done ? `<div class="ex">${esc(x.st)}</div>` : ''}${tr || done ? `<div class="exen">${esc(x.en)}</div>` : ''}
       <div class="hint">Listen, then reply in Russian. Put the pieces in order to say:</div>
       <div class="en">${esc(x.replies[0].en)}</div>
       <div class="slots${done ? (ex.ok ? ' ok' : ' bad') : ''}" aria-label="Your reply">${slots || '<span class="hint">Tap the pieces below</span>'}</div>
       <div class="pool">${pool}</div>
       ${done ? `<div class="verdict">${ex.ok ? 'Correct' : 'Not quite. The natural order is:'}</div>${ex.ok ? '' : `<div class="ex">${esc(x.replies[0].st)}</div>`}
-        <button class="snd" data-a="hearans">Hear the reply</button><div class="hint">Say it out loud two or three times.</div>` : ''}</div>`;
+        ${ex.peek ? '<div class="hint">Translation was on, so this answer was not scored.</div>' : ''}<button class="snd" data-a="hearans">Hear the reply</button><div class="hint">Say it out loud two or three times.</div>` : ''}</div>`;
     const r = $('#row');
     if (done) { r.innerHTML = '<button class="nav">Next</button>'; r.children[0].onclick = next; return; }
     r.innerHTML = `<button class="alt" ${ex.chosen.length ? '' : 'disabled'}>Undo</button><button class="nav" ${ex.chosen.length === ex.pool.length ? '' : 'disabled'}>Check</button>`;
     r.children[0].onclick = () => { ex.chosen.pop(); draw(); };
     r.children[1].onclick = () => {
       ex.ok = ex.chosen.map(i => ex.pool[i].c.ru).join(' ') === x.replies[0].ru;
-      rec(ex, ex.ok); draw();
+      if (trOn()) { ex.peek = true; sess.unscored++; } else rec(ex, ex.ok);
+      draw();
     };
   }
 
   function passageView(ex) {
-    const x = ex.x, t = st(), q = x.qs[ex.qi], done = ex.picked != null, last = ex.qi === x.qs.length - 1, all = done && last;
+    const x = ex.x, t = st(), q = x.qs[ex.qi], done = ex.picked != null, last = ex.qi === x.qs.length - 1, all = done && last, tr = trOn();
     const opts = ex.qo.map((o, n) => {
       const cls = !done ? '' : o.k === 0 ? ' right' : n === ex.picked ? ' wrong' : '';
       const lab = !done ? '' : o.k === 0 ? 'Correct answer' : n === ex.picked ? 'Your pick' : '';
@@ -201,19 +203,20 @@ const TALK = (() => {
     $('#main').innerHTML = `<div class="card tk">
       <div class="tag">${esc(x.topic)}, level ${x.lvl}</div>${ctl(t)}
       ${t.showText || all ? `<div class="ex" style="font-size:18px;text-align:left">${esc(x.st)}</div>` : '<div class="hint">Listen as many times as you need.</div>'}
-      ${all ? `<div class="exen" style="text-align:left">${esc(x.en)}</div>` : ''}
+      ${all || tr ? `<div class="exen" style="text-align:left">${esc(x.en)}</div>` : ''}
       <div class="tag">Question ${ex.qi + 1} of ${x.qs.length}</div><div class="en" style="font-size:20px">${esc(q.q)}</div>
       <div class="opts">${opts}</div>
-      ${done ? `<div class="verdict">${ex.qo[ex.picked].k === 0 ? 'Correct' : 'Not quite'}</div>` : ''}</div>`;
+      ${done ? `<div class="verdict">${ex.qo[ex.picked].k === 0 ? 'Correct' : 'Not quite'}</div>${ex.peek ? '<div class="hint">Translation was on, so this answer was not scored.</div>' : ''}` : ''}</div>`;
     $('#row').innerHTML = `<button class="nav" ${done ? '' : 'disabled'}>${last ? 'Next' : 'Next question'}</button>`;
     $('#row').children[0].onclick = () => {
       if (last) return next();
-      ex.qi++; ex.picked = null; ex.qo = shuffle(x.qs[ex.qi].opts.map((o, k) => ({o, k}))); draw();
+      ex.qi++; ex.picked = null; ex.peek = false; ex.qo = shuffle(x.qs[ex.qi].opts.map((o, k) => ({o, k}))); draw();
     };
   }
   const VIEW = {pick: pickView, chunks: chunksView, passage: passageView};
 
   function act(ex, a, k) {
+    if (a === 'tr') { const t = st(); t.showEn = !t.showEn; save(); return draw(); }
     if (a === 'txt') { const t = st(); t.showText = !t.showText; save(); return draw(); }
     if (a === 'play' || a === 'slow') { const [f, tx] = audioOf(ex, 'q'); return hear(f, tx, a === 'slow'); }
     if (a === 'hear') { const [f, tx] = audioOf(ex, ex.opts[k].k); return hear(f, tx, false); }
@@ -222,7 +225,8 @@ const TALK = (() => {
     if (a === 'unchunk') { if (ex.ok == null) { ex.chosen = ex.chosen.filter(i => i !== k); draw(); } return; }
     if (a === 'pick' && ex.picked == null) {
       ex.picked = k;
-      if (ex.kind === 'pick') rec(ex, ex.opts[k].k === 0);
+      if (trOn()) { ex.peek = true; sess.unscored++; }
+      else if (ex.kind === 'pick') rec(ex, ex.opts[k].k === 0);
       else rec(ex, ex.qo[k].k === 0, ex.x.qs[ex.qi].q);
       draw();
     }
@@ -253,7 +257,8 @@ const TALK = (() => {
     const seen = new Set(), miss = sess.miss.filter(x => !seen.has(x.st) && seen.add(x.st));
     const list = miss.length ? `<div class="hint">Worth hearing again</div>` + miss.slice(0, 6).map(x =>
       `<div class="mrow"><div class="ex" style="font-size:17px">${esc(x.st)}</div><div class="exen">${esc(x.en)}</div>${x.ans ? `<div class="exen">Best reply: ${esc(x.ans)}</div>` : ''}</div>`).join('') : '';
-    m.innerHTML = `<div class="card tk"><div class="en">${sess.ok} of ${sess.n} correct</div>${head}${list}</div>`;
+    const un = sess.unscored ? `<div class="hint">${sess.unscored} answer${sess.unscored > 1 ? 's were' : ' was'} not scored because translation was on.</div>` : '';
+    m.innerHTML = `<div class="card tk"><div class="en">${sess.n ? `${sess.ok} of ${sess.n} correct` : 'Session finished'}</div>${un}${head}${list}</div>`;
     r.innerHTML = S.mode === 'test'
       ? '<button class="nav">Start training</button><button class="alt">My progress</button>'
       : '<button class="nav">Train again</button><button class="alt">My progress</button>';

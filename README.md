@@ -17,3 +17,7 @@ A Russian practice app for the iPhone, hosted on GitHub Pages.
 
 Push a change to any of these and the "Generate audio" action creates the missing mp3 files and commits them. Run it by hand from the Actions tab if needed.
 If the action ever fails, run `pip install edge-tts` then `python generate_audio.py` on your computer and commit the new mp3 files.
+
+
+## Translate button
+In the conversation and comprehension modes, tap **Translate** to show the English under the Russian (and under each reply option). Answers given while translation is on are not scored, so your progress stays honest. The button is hidden during the placement test.
