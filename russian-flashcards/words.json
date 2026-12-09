@@ -1,0 +1,18 @@
+[
+{"id":1,"ru":"быть","en":"to be","pos":"verb","note":"past: был, была, было, были","s":"Он хочет быть врачом.","se":"He wants to be a doctor."},
+{"id":2,"ru":"говорить","en":"to speak, to say","pos":"verb","note":"imperfective; perfective: сказать","s":"Он говорит по-русски очень хорошо.","se":"He speaks Russian very well."},
+{"id":3,"ru":"знать","en":"to know","pos":"verb","note":"я знаю, ты знаешь","s":"Я не знаю этого слова.","se":"I don't know this word."},
+{"id":4,"ru":"мочь","en":"to be able to, can","pos":"verb","note":"я могу, ты можешь; perfective: смочь","s":"Ты можешь мне помочь?","se":"Can you help me?"},
+{"id":5,"ru":"хотеть","en":"to want","pos":"verb","note":"я хочу, ты хочешь, они хотят","s":"Мы хотим пойти в кино.","se":"We want to go to the movies."},
+{"id":6,"ru":"идти","en":"to go (on foot)","pos":"verb","note":"я иду, ты идёшь; perfective: пойти","s":"Куда ты идёшь?","se":"Where are you going?"},
+{"id":7,"ru":"видеть","en":"to see","pos":"verb","note":"я вижу, ты видишь; perfective: увидеть","s":"Я вижу большой дом.","se":"I see a big house."},
+{"id":8,"ru":"делать","en":"to do, to make","pos":"verb","note":"imperfective; perfective: сделать","s":"Что ты делаешь сегодня?","se":"What are you doing today?"},
+{"id":9,"ru":"время","en":"time","pos":"noun","note":"neuter; genitive: времени","s":"У меня нет времени.","se":"I don't have time."},
+{"id":10,"ru":"день","en":"day","pos":"noun","note":"masculine; plural: дни","s":"Хорошего дня!","se":"Have a nice day!"},
+{"id":11,"ru":"человек","en":"person","pos":"noun","note":"masculine; plural: люди","s":"Он очень хороший человек.","se":"He is a very good person."},
+{"id":12,"ru":"дом","en":"house, home","pos":"noun","note":"masculine; plural: дома","s":"Мой дом недалеко.","se":"My house is not far."},
+{"id":13,"ru":"хороший","en":"good","pos":"adjective","note":"","s":"Это очень хороший фильм.","se":"This is a very good film."},
+{"id":14,"ru":"много","en":"a lot, many","pos":"adverb","note":"takes the genitive","s":"У него много друзей.","se":"He has a lot of friends."},
+{"id":15,"ru":"сегодня","en":"today","pos":"adverb","note":"","s":"Сегодня холодно.","se":"It's cold today."},
+{"id":16,"ru":"спасибо","en":"thank you","pos":"other","note":"","s":"Большое спасибо за помощь.","se":"Thank you very much for your help."}
+]
