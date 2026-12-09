@@ -26,24 +26,26 @@ for n, d in enumerate(load("dialogues.json")):
 for n, p in enumerate(load("passages.json")):
     jobs.append((p["id"], p["ru"], F if n % 2 else M, "+0%"))
 
-async def main():
-    failed = []
-    for name, text, voice, rate in jobs:
-        f = pathlib.Path(f"{name}.mp3")  # mp3 files go next to index.html
-        if f.exists():
-            continue
+async def make(name, text, voice, rate, sem, failed):
+    f = pathlib.Path(f"{name}.mp3")  # mp3 files go next to index.html
+    if f.exists():
+        return
+    async with sem:  # a few at a time: much faster than one by one
         for attempt in range(8):  # the free service sometimes drops a connection: wait and retry
             try:
                 await edge_tts.Communicate(strip(text), voice, rate=rate).save(str(f))
-                print("made", f)
-                break
+                print("made", f, flush=True)
+                await asyncio.sleep(0.3)
+                return
             except Exception as e:
                 f.unlink(missing_ok=True)
-                print(f"retry {attempt + 1} for {f}: {type(e).__name__}")
-                await asyncio.sleep(3 * (attempt + 1))
-        else:
-            failed.append(name)
-        await asyncio.sleep(1.0)  # stay under the service's rate limit
+                print(f"retry {attempt + 1} for {f}: {type(e).__name__}", flush=True)
+                await asyncio.sleep(2 * (attempt + 1))
+        failed.append(name)
+
+async def main():
+    failed, sem = [], asyncio.Semaphore(6)
+    await asyncio.gather(*(make(n, t, v, r, sem, failed) for n, t, v, r in jobs))
     if failed:
         print("could not make:", ", ".join(failed))
         sys.exit(1)
