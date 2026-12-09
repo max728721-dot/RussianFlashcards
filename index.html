@@ -52,7 +52,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-
 </head>
 <body>
 <header>
-  <select id="mode" aria-label="Study mode"><option value="srs">Spaced repetition</option><option value="flip">Flip cards</option><option value="listen">Listening quiz</option><option value="conj">Verb conjugation drill</option></select>
+  <select id="mode" aria-label="Study mode"><option value="srs">Spaced repetition</option><option value="place">Placement: skip words I know</option><option value="flip">Flip cards</option><option value="listen">Listening quiz</option><option value="conj">Verb conjugation drill</option></select>
   <select id="topic" aria-label="Topic"></select>
   <select id="deck" aria-label="Deck size"><option value="100">100 words</option><option value="300">300 words</option><option value="500">500 words</option><option value="9999">All words</option></select>
   <select id="type" aria-label="Word type"><option value="all">All types</option><option value="verb">Verbs only</option><option value="other">No verbs</option></select>
@@ -114,6 +114,8 @@ function build() {
   if (S.mode === 'srs') {
     const t = today();
     Q = [...pool.filter(w => S.prog[w.id] && S.prog[w.id].due <= t), ...pool.filter(w => !S.prog[w.id]).slice(0, NEW_PER_SESSION)];
+  } else if (S.mode === 'place') {
+    Q = pool.filter(w => !S.prog[w.id]);
   } else if (S.mode === 'flip') {
     Q = shuffle(pool);
   } else if (S.mode === 'listen') {
@@ -169,7 +171,11 @@ function render() {
     : `<div class="ru">${esc(show(w))}</div><button class="snd" data-k="w">Play word</button><div class="hint">Tap the card to see the meaning</div>`) + `</div>`;
   $('#card').onclick = e => { const b = e.target.closest('.snd'); if (b) { play(w, b.dataset.k); return; } flipped = !flipped; render(); };
   $('#card').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipped = !flipped; render(); } };
-  if (S.mode === 'srs') {
+  if (S.mode === 'place') { // words you say you know are scheduled for a review in two weeks instead of being taught
+    r.innerHTML = `<button class="again">Not yet</button><button class="good">I know it</button>`;
+    r.children[0].onclick = () => { i++; flipped = false; render(); };
+    r.children[1].onclick = () => { S.prog[w.id] = {b: 4, due: today() + STEPS[4]}; save(); i++; flipped = false; render(); };
+  } else if (S.mode === 'srs') {
     r.innerHTML = `<button class="again" ${flipped ? '' : 'disabled'}>Again</button><button class="good" ${flipped ? '' : 'disabled'}>Got it</button>`;
     r.children[0].onclick = () => grade(false); r.children[1].onclick = () => grade(true);
   } else {
