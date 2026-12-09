@@ -97,7 +97,7 @@ body.talk.notopic #topic{display:none}
   <select id="topic" aria-label="Topic"></select>
   <select id="deck" aria-label="Deck size"><option value="100">100 words</option><option value="300">300 words</option><option value="500">500 words</option><option value="9999">All words</option></select>
   <select id="type" aria-label="Word type"><option value="all">All types</option><option value="verb">Verbs only</option><option value="other">No verbs</option></select>
-<button id="sfx" class="snd small" aria-label="Sound effects"></button>
+<select id="sfx" aria-label="Sound effects"></select>
 </header>
 <div class="stat" id="stat"></div>
 <main id="main"></main>
@@ -117,7 +117,9 @@ const today = () => Math.floor(Date.now() / 864e5);
 // ---------- sound effects (synthesized, no files) ----------
 const SFX = (() => {
   let ctx = null;
-  const on = () => S.sfx !== false;
+  const THEMES = {chime: 'Chime', arcade: 'Arcade', bubble: 'Bubbles', piano: 'Piano', off: 'Off'};
+  const theme = () => { const t = S.sfxTheme || (S.sfx === false ? 'off' : 'chime'); return THEMES[t] ? t : 'chime'; };
+  const on = () => theme() !== 'off';
   const get = () => {
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -125,7 +127,7 @@ const SFX = (() => {
     } catch (e) { ctx = null; }
     return ctx;
   };
-  // one note: type, start freq, optional end freq, start offset, length, peak volume
+  // one note: wave, start freq, optional end freq, start offset, length, peak volume
   function note(c, type, f0, f1, at, len, vol) {
     const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t);
@@ -135,33 +137,50 @@ const SFX = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.03);
   }
-  const play = fn => { if (!on()) return; const c = get(); if (c) try { fn(c); } catch (e) {} };
+  const seq = (c, type, freqs, gap, len, vol, extra) => freqs.forEach((f, k) => { note(c, type, f, 0, k * gap, len, vol); if (extra) extra(f, k); });
+  // each theme: tap, pop (chip), good, bad, done
+  const T = {
+    chime: {
+      tap: c => note(c, 'sine', 820, 560, 0, 0.07, 0.07),
+      pop: c => note(c, 'sine', 520, 900, 0, 0.09, 0.08),
+      good: c => { seq(c, 'triangle', [523.25, 659.25, 783.99, 1046.5], 0.075, 0.28, 0.13, (f, k) => note(c, 'sine', f * 2, 0, k * 0.075, 0.2, 0.04)); note(c, 'sine', 2093, 0, 0.3, 0.35, 0.035); },
+      bad: c => { note(c, 'sine', 240, 170, 0, 0.16, 0.16); note(c, 'sine', 190, 130, 0.13, 0.22, 0.14); },
+      done: c => seq(c, 'triangle', [523.25, 659.25, 783.99, 659.25, 783.99, 1046.5], 0.09, 0.3, 0.12)
+    },
+    arcade: {   // retro 8-bit blips
+      tap: c => note(c, 'square', 660, 0, 0, 0.05, 0.04),
+      pop: c => note(c, 'square', 440, 880, 0, 0.07, 0.04),
+      good: c => seq(c, 'square', [659.25, 783.99, 1046.5, 1318.5], 0.07, 0.12, 0.05),
+      bad: c => { note(c, 'sawtooth', 220, 90, 0, 0.3, 0.06); },
+      done: c => seq(c, 'square', [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.08, 0.14, 0.05)
+    },
+    bubble: {   // watery pops
+      tap: c => note(c, 'sine', 400, 900, 0, 0.06, 0.09),
+      pop: c => note(c, 'sine', 500, 1100, 0, 0.07, 0.09),
+      good: c => { note(c, 'sine', 500, 1200, 0, 0.1, 0.12); note(c, 'sine', 700, 1600, 0.09, 0.1, 0.12); note(c, 'sine', 900, 2000, 0.18, 0.14, 0.12); },
+      bad: c => { note(c, 'sine', 600, 200, 0, 0.25, 0.14); },
+      done: c => { [0, 0.1, 0.2, 0.3].forEach((t, k) => note(c, 'sine', 500 + k * 150, 1200 + k * 300, t, 0.12, 0.1)); }
+    },
+    piano: {    // soft plucked keys
+      tap: c => note(c, 'sine', 1046.5, 0, 0, 0.12, 0.06),
+      pop: c => note(c, 'sine', 784, 0, 0, 0.14, 0.07),
+      good: c => seq(c, 'sine', [523.25, 659.25, 783.99], 0.11, 0.7, 0.12, f => note(c, 'triangle', f * 2, 0, 0, 0.3, 0.03)),
+      bad: c => { note(c, 'sine', 196, 0, 0, 0.5, 0.14); note(c, 'sine', 185, 0, 0.02, 0.5, 0.1); },
+      done: c => seq(c, 'sine', [392, 523.25, 659.25, 783.99, 1046.5], 0.12, 0.8, 0.1)
+    }
+  };
+  const play = k => { if (!on()) return; const c = get(); if (c) try { T[theme()][k](c); } catch (e) {} };
   return {
-    on,
+    on, theme, THEMES,
     unlock: () => { if (on()) get(); },
-    tap: () => play(c => { note(c, 'sine', 820, 560, 0, 0.07, 0.07); }),
-    pop: () => play(c => { note(c, 'sine', 520, 900, 0, 0.09, 0.08); }),
-    good: () => play(c => {  // bright rising arpeggio with a sparkle on top
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => {
-        note(c, 'triangle', f, 0, k * 0.075, 0.28, 0.13);
-        note(c, 'sine', f * 2, 0, k * 0.075, 0.2, 0.04);
-      });
-      note(c, 'sine', 2093, 0, 0.3, 0.35, 0.035);
-    }),
-    bad: () => play(c => {   // short, soft, low double thud
-      note(c, 'sine', 240, 170, 0, 0.16, 0.16);
-      note(c, 'sine', 190, 130, 0.13, 0.22, 0.14);
-    }),
-    done: () => play(c => {  // little fanfare at the end of a session
-      [523.25, 659.25, 783.99, 659.25, 783.99, 1046.5].forEach((f, k) => note(c, 'triangle', f, 0, k * 0.09, 0.3, 0.12));
-    }),
-    toggle() { S.sfx = !on(); save(); if (S.sfx) { get(); this.good(); } return on(); }
+    tap: () => play('tap'), pop: () => play('pop'), good: () => play('good'), bad: () => play('bad'), done: () => play('done'),
+    set(t) { S.sfxTheme = t; delete S.sfx; save(); if (on()) { get(); this.good(); } }
   };
 })();
 // a soft tap on every button, except answers (those play right/wrong sounds themselves)
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b || b.disabled || b.id === 'sfx') return;
+  if (!b || b.disabled) return;
   SFX.unlock();
   if (b.closest('.opt') || b.dataset.a === 'pick') return;
   if (b.dataset.a === 'chunk' || b.dataset.a === 'unchunk') SFX.pop(); else SFX.tap();
@@ -320,8 +339,8 @@ function grade(ok) {
   i++; flipped = false; render();
 }
 
-const paintSfx = () => { $('#sfx').textContent = SFX.on() ? 'Sound: on' : 'Sound: off'; };
-paintSfx(); $('#sfx').onclick = () => { SFX.toggle(); paintSfx(); };
+$('#sfx').innerHTML = Object.entries(SFX.THEMES).map(([k, v]) => `<option value="${k}">Sound: ${v}</option>`).join('');
+$('#sfx').value = SFX.theme(); $('#sfx').onchange = e => SFX.set(e.target.value);
 [['mode', 'mode'], ['deck', 'deck'], ['type', 'type'], ['topic', 'topic']].forEach(([id, k]) =>
   $('#' + id).onchange = e => { S[k] = k === 'deck' ? +e.target.value : e.target.value; save(); build(); });
 

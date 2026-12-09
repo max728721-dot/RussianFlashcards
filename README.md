@@ -21,3 +21,6 @@ If the action ever fails, run `pip install edge-tts` then `python generate_audio
 
 ## Translate button
 In the conversation and comprehension modes, tap **Translate** to show the English under the Russian (and under each reply option). Answers given while translation is on are not scored, so your progress stays honest. The button is hidden during the placement test.
+
+## Sound effects
+Use the "Sound" menu at the top to pick Chime, Arcade, Bubbles, Piano or Off. It plays a preview when you change it and remembers your choice.
