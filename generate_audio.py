@@ -5,7 +5,8 @@ import edge_tts
 
 F, M = "ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"
 VOICE = sys.argv[1] if len(sys.argv) > 1 else F      # voice for single words and phrases
-strip = lambda s: s.replace("́", "")
+import re
+strip = lambda s: re.sub(r"\b(\w+)-\1\b", r"\1, \1", s.replace("́", ""))  # "нет-нет" -> "нет, нет" (the voice service chokes on repeated hyphen words)
 
 def load(name):
     p = pathlib.Path(name)
