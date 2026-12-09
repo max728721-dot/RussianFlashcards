@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - run: pip install edge-tts
       - run: python -u generate_audio.py
-        timeout-minutes: 40
+        timeout-minutes: 120
       - name: Commit new audio
         if: always()
         run: |

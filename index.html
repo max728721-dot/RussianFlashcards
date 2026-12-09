@@ -97,6 +97,7 @@ body.talk.notopic #topic{display:none}
   <select id="topic" aria-label="Topic"></select>
   <select id="deck" aria-label="Deck size"><option value="100">100 words</option><option value="300">300 words</option><option value="500">500 words</option><option value="9999">All words</option></select>
   <select id="type" aria-label="Word type"><option value="all">All types</option><option value="verb">Verbs only</option><option value="other">No verbs</option></select>
+<button id="sfx" class="snd small" aria-label="Sound effects"></button>
 </header>
 <div class="stat" id="stat"></div>
 <main id="main"></main>
@@ -112,6 +113,60 @@ let S = {deck: 100, mode: 'srs', type: 'all', topic: 'all', prog: {}};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const today = () => Math.floor(Date.now() / 864e5);
+
+// ---------- sound effects (synthesized, no files) ----------
+const SFX = (() => {
+  let ctx = null;
+  const on = () => S.sfx !== false;
+  const get = () => {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { ctx = null; }
+    return ctx;
+  };
+  // one note: type, start freq, optional end freq, start offset, length, peak volume
+  function note(c, type, f0, f1, at, len, vol) {
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.03);
+  }
+  const play = fn => { if (!on()) return; const c = get(); if (c) try { fn(c); } catch (e) {} };
+  return {
+    on,
+    unlock: () => { if (on()) get(); },
+    tap: () => play(c => { note(c, 'sine', 820, 560, 0, 0.07, 0.07); }),
+    pop: () => play(c => { note(c, 'sine', 520, 900, 0, 0.09, 0.08); }),
+    good: () => play(c => {  // bright rising arpeggio with a sparkle on top
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => {
+        note(c, 'triangle', f, 0, k * 0.075, 0.28, 0.13);
+        note(c, 'sine', f * 2, 0, k * 0.075, 0.2, 0.04);
+      });
+      note(c, 'sine', 2093, 0, 0.3, 0.35, 0.035);
+    }),
+    bad: () => play(c => {   // short, soft, low double thud
+      note(c, 'sine', 240, 170, 0, 0.16, 0.16);
+      note(c, 'sine', 190, 130, 0.13, 0.22, 0.14);
+    }),
+    done: () => play(c => {  // little fanfare at the end of a session
+      [523.25, 659.25, 783.99, 659.25, 783.99, 1046.5].forEach((f, k) => note(c, 'triangle', f, 0, k * 0.09, 0.3, 0.12));
+    }),
+    toggle() { S.sfx = !on(); save(); if (S.sfx) { get(); this.good(); } return on(); }
+  };
+})();
+// a soft tap on every button, except answers (those play right/wrong sounds themselves)
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled || b.id === 'sfx') return;
+  SFX.unlock();
+  if (b.closest('.opt') || b.dataset.a === 'pick') return;
+  if (b.dataset.a === 'chunk' || b.dataset.a === 'unchunk') SFX.pop(); else SFX.tap();
+}, true);
+
 let W = [], P = [], Q = [], i = 0, flipped = false;
 
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // lets audio play even with the iPhone silent switch on
@@ -188,7 +243,7 @@ function quiz() {
   }).join('');
   m.innerHTML = `<div class="card">${head}<div class="opts">${opts}</div>${q.picked != null && listen ? `<div class="ru" style="font-size:34px">${esc(show(q.w))}</div>` : ''}</div>`;
   if (listen) $('#qplay').onclick = () => play(q.w, 'w');
-  m.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (q.picked != null) return; q.picked = +b.dataset.k; if (q.opts[q.picked] === q.ans) score++; quiz(); });
+  m.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (q.picked != null) return; q.picked = +b.dataset.k; if (q.opts[q.picked] === q.ans) { score++; SFX.good(); } else SFX.bad(); quiz(); });
   r.innerHTML = `<button class="nav" ${q.picked == null ? 'disabled' : ''}>${i + 1 < Q.length ? 'Next' : 'Finish'}</button>`;
   r.children[0].onclick = () => { i++; render(); };
 }
@@ -256,6 +311,7 @@ function render() {
 }
 
 function grade(ok) {
+  ok ? SFX.good() : SFX.tap();
   const w = Q[i], p = S.prog[w.id] || {b: 0};
   p.b = ok ? Math.min(p.b + 1, STEPS.length - 1) : 0;
   p.due = today() + STEPS[p.b];
@@ -264,6 +320,8 @@ function grade(ok) {
   i++; flipped = false; render();
 }
 
+const paintSfx = () => { $('#sfx').textContent = SFX.on() ? 'Sound: on' : 'Sound: off'; };
+paintSfx(); $('#sfx').onclick = () => { SFX.toggle(); paintSfx(); };
 [['mode', 'mode'], ['deck', 'deck'], ['type', 'type'], ['topic', 'topic']].forEach(([id, k]) =>
   $('#' + id).onchange = e => { S[k] = k === 'deck' ? +e.target.value : e.target.value; save(); build(); });
 

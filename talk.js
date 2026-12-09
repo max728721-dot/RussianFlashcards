@@ -97,6 +97,7 @@ const TALK = (() => {
 
   // ---------- recording ----------
   function rec(ex, ok, q) {
+    SFX[ok ? 'good' : 'bad']();
     const t = st(), x = ex.x, skill = ex.kind;
     bump(t.sk, skill, ok); bump(t.tp, x.topic, ok);
     const it = t.items[x.id] || (t.items[x.id] = {n: 0, ok: 0, last: null, streak: 0});
@@ -188,7 +189,7 @@ const TALK = (() => {
     r.children[0].onclick = () => { ex.chosen.pop(); draw(); };
     r.children[1].onclick = () => {
       ex.ok = ex.chosen.map(i => ex.pool[i].c.ru).join(' ') === x.replies[0].ru;
-      if (trOn()) { ex.peek = true; sess.unscored++; } else rec(ex, ex.ok);
+      if (trOn()) { ex.peek = true; sess.unscored++; SFX[ex.ok ? 'good' : 'bad'](); } else rec(ex, ex.ok);
       draw();
     };
   }
@@ -225,7 +226,7 @@ const TALK = (() => {
     if (a === 'unchunk') { if (ex.ok == null) { ex.chosen = ex.chosen.filter(i => i !== k); draw(); } return; }
     if (a === 'pick' && ex.picked == null) {
       ex.picked = k;
-      if (trOn()) { ex.peek = true; sess.unscored++; }
+      if (trOn()) { ex.peek = true; sess.unscored++; SFX[(ex.kind === 'pick' ? ex.opts[k].k : ex.qo[k].k) === 0 ? 'good' : 'bad'](); }
       else if (ex.kind === 'pick') rec(ex, ex.opts[k].k === 0);
       else rec(ex, ex.qo[k].k === 0, ex.x.qs[ex.qi].q);
       draw();
@@ -243,6 +244,7 @@ const TALK = (() => {
 
   function finish() {
     const t = st(), m = $('#main'), r = $('#row');
+    SFX.done();
     $('#stat').textContent = '';
     let head = '';
     if (S.mode === 'test') {

@@ -32,7 +32,7 @@ async def main():
         f = pathlib.Path(f"{name}.mp3")  # mp3 files go next to index.html
         if f.exists():
             continue
-        for attempt in range(5):  # the free service sometimes drops a connection: wait and retry
+        for attempt in range(8):  # the free service sometimes drops a connection: wait and retry
             try:
                 await edge_tts.Communicate(strip(text), voice, rate=rate).save(str(f))
                 print("made", f)
@@ -43,7 +43,7 @@ async def main():
                 await asyncio.sleep(3 * (attempt + 1))
         else:
             failed.append(name)
-        await asyncio.sleep(0.4)  # stay under the service's rate limit
+        await asyncio.sleep(1.0)  # stay under the service's rate limit
     if failed:
         print("could not make:", ", ".join(failed))
         sys.exit(1)
